@@ -1,0 +1,104 @@
+\documentclass[11pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper, margin=25mm]{geometry}
+
+\setcounter{secnumdepth}{0}
+
+\title{IT611: Advanced System Analysis and Design\\Assignment 2 -- Paper Report}
+\author{Student Name \\ 472118102}
+\date{\today}
+
+\emergencystretch=2em
+
+\begin{document}
+\maketitle
+
+\newpage 
+\section{Introduction to the Paper}
+This report reviews \emph{``RADENN: A Domain-Specific Language for the Rapid Development of Neural Networks''} by Israel Pineda, Dustin Carri\'on-Ojeda and Rigoberto Fonseca-Delgado, published in \emph{IEEE Access}, volume 11, in 2023 \cite{paper}.
+
+The authors aim to make neural networks accessible to people who do not have extensive programming or deep learning knowledge. They propose RADENN (RApid DEvelopment of Neural Networks), a domain-specific language (DSL) for building, training and evaluating fully connected neural networks for classification and regression. Its main idea is to treat datasets, layers, optimizers and networks as built-in parts of the language.
+
+\section{Background and Context}
+Deep learning is widely used, but applying it often requires knowledge of programming concepts and optimization methods that domain experts may not have. The paper reviews earlier tools. Theano required users to encode network components in detail, Caffe has a steep learning curve, TensorFlow can need many lines of code, and Keras and PyTorch, although simpler, still expect users to handle imports, data preparation and library-specific constructs. The authors also discuss earlier languages and compilers, and argue that a gap remains for a language that supports rapid development, is easy to use and keeps good performance \cite{paper}.
+
+The topic is relevant to system analysis and design because a DSL is a way of raising the level of abstraction. Its designer must analyze the problem domain, decide which concepts users need to express, and decide which details the system should handle automatically. RADENN is a concrete example of these decisions: domain concepts become language types, while routine steps are hidden inside functions.
+
+\section{Methodology}
+\subsection{Language design and implementation}
+RADENN is an imperative, interpreted language whose interpreter is written in Python. It runs on the Keras API with TensorFlow as the back end. It is dynamically scoped and weakly typed, with type inference, so a variable is declared with \texttt{var} and values may be converted implicitly.
+
+A program passes through three stages. The \emph{lexer} converts source code into tokens (28 token types). The \emph{parser} works top-down, checks for errors and groups tokens into nodes (23 node types, six of them for neural networks). The \emph{interpreter} then visits and executes the nodes. The grammar is given in Extended Backus--Naur Form with 27 rules.
+
+The language offers 13 data types, including \texttt{dataset}, \texttt{inputLayer}, \texttt{hiddenLayer}, \texttt{outputLayer}, \texttt{optimizer} and \texttt{network}, and 32 built-in functions in three groups (general, dataset and network). A network is composed by ``adding'' layers, for example \texttt{n = il + hl + ol}. The usual workflow is: load and split the data, define the layers, compile, train, predict and evaluate.
+
+The \texttt{train} function does more than its Keras namesake. It applies min--max scaling, one-hot encodes class labels and stores all training data. When a network is trained again, it starts a new training process on the old and new data together. If new classes appear, it also enlarges the output layer. The authors call these features \emph{online learning} and \emph{class-incremental learning}.
+
+\subsection{Experiments}
+\begin{enumerate}
+\setlength{\itemsep}{0pt}
+\item \textbf{Code simplification:} the same regression network for the Boston House Prices dataset was written in RADENN, Keras and PyTorch, in the style of a novice. Code length, mean squared error (MSE), mean absolute error (MAE), $R^2$ and execution time were compared, with a 75/25 train--test split.
+\item \textbf{Online learning:} on the Iris dataset (150 samples, three classes), the three tools were trained in three steps: first on a highly imbalanced set (37/1/1), then with 36 \emph{virginica} samples, then with 36 \emph{versicolor} samples. A fixed balanced test set of 39 samples was used.
+\item \textbf{Class-incremental learning:} RADENN alone was first trained on two Iris classes (10 samples each), then given 10 samples of the third class, and finally 27 samples of every class.
+\end{enumerate}
+
+\section{Key Findings and Contributions}
+\textbf{Shorter code.} The RADENN program has 12 numbered lines, compared with 26 for Keras and 33 for PyTorch, and needs no imports.
+
+\textbf{Comparable regression performance.} Table~\ref{tab:reg} shows similar results for the three tools. The authors attribute the differences to random data splitting and weight initialization.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lccc}
+\hline
+Metric & RADENN & Keras & PyTorch\\
+\hline
+MSE & \textbf{11.58} & 13.51 & 13.25\\
+MAE & 2.53 & \textbf{2.34} & 2.79\\
+$R^2$ & \textbf{0.83} & 0.79 & 0.77\\
+Time (s) & 24.29 & 25.29 & \textbf{23.96}\\
+\hline
+\end{tabular}
+\caption{Regression results reported in \cite{paper}; bold marks the best value.}
+\label{tab:reg}
+\end{table}
+
+\textbf{Online learning.} After the third step, RADENN reached 100\% accuracy, sensitivity and specificity, while Keras and PyTorch each reached 77.78\%, 66.67\% and 83.33\% respectively. RADENN was also ahead after the first and second steps.
+
+\textbf{Class-incremental learning.} RADENN scored 100\% on the initial two-class problem. After the third class was added with only 10 samples, accuracy fell to 86.33\% (sensitivity 79.49\%). After training with 27 samples per class, all metrics returned to 100\%.
+
+\textbf{Contribution.} The paper offers a working, publicly available language in which neural network concepts are first-class elements, and in which retraining with new samples or classes uses the same \texttt{train} call as ordinary training. In design terms, it shows that a DSL can simplify not only syntax but also parts of the model's life cycle.
+
+\section{Critical Analysis}
+\subsection{Strengths}
+The problem is clear and practical. The design is described at several levels (tokens, nodes, types, functions and grammar), and the source code is public, which supports inspection and reuse. The abstractions match the way a user thinks about a network, and showing the three implementations side by side makes the simplification easy to judge. The authors also acknowledge the need for further work on performance, storage and training time.
+
+\subsection{Limitations of the methodology}
+\textbf{The online learning comparison is not like for like.} RADENN retrains on all data seen so far, whereas the Keras and PyTorch runs continue training on new data. The better result is therefore expected, and probably reflects data replay rather than anything specific to the language. Either library could be programmed to do the same. A fair test would add a baseline that retrains on the accumulated data. Moreover, online learning usually means updating a model without revisiting all earlier data, so RADENN's approach is closer to full retraining. Its storage and time costs will grow with the data, and keeping old data may be impossible where privacy rules or storage limits apply.
+
+\textbf{The evidence is small.} Only two small, classic datasets are used. Each result appears to come from a single run, with no repeated trials, variance or statistical tests. Differences such as an $R^2$ of 0.83 against 0.79 cannot support a ranking when splits and initial weights are random. A shared split, fixed seeds or cross-validation would help.
+
+\textbf{The reported accuracy needs care.} The classification metric is \emph{average} per-class accuracy. With three balanced classes, the reported sensitivity equals the share of test samples classified correctly. For example, RADENN's 65.81\% accuracy after step 1 corresponds to a sensitivity of 48.72\%, or only 19 of 39 samples correct. Confusion matrices would make this clearer.
+
+\textbf{Class-incremental learning is only partly tested.} There is no baseline, only one new class is added, and the final step supplies more data for all classes. The experiment does not show how well old knowledge survives when old data is unavailable.
+
+\textbf{Ease of use is not measured.} Accessibility to novices is the main objective, yet no user study measures learning time, task success or errors. Line counts are only an indirect indicator, and the authors note that the Keras and PyTorch programs could be shortened.
+
+\subsection{Design concerns}
+Dynamic scoping and weak typing are presented as helping beginners, but they can also hide mistakes. A function's behaviour may depend on who called it, and \texttt{5 + "10"} gives 15 while \texttt{5 + "a"} gives \texttt{"5a"}. Automatic scaling and output-layer changes are convenient but reduce user control and transparency. The language supports only fully connected networks.
+
+\subsection{Implications and future research}
+The results suggest that RADENN is useful for teaching and rapid prototyping on small tabular problems; they do not yet show that it is ready for large production systems. The authors propose adding convolutional, recurrent and generative adversarial networks, new types and functions, and more complex datasets. I would also suggest: (1) a controlled user study against Keras; (2) repeated experiments with fair retraining baselines; (3) measurements of time and memory as data grows; (4) memory-limited incremental learning methods; and (5) optional strict typing with clearer error messages.
+
+\section{Conclusion and Personal Reflection}
+RADENN shows that a focused language can make building a simple neural network much shorter, but its claims about accessibility and better online learning need stronger evidence.
+
+For my understanding of advanced system design, the main lesson is that abstraction is a trade-off. Hiding imports, scaling, encoding and retraining lowers the barrier for users, but it also moves important decisions from the user to the system designer. A good design should therefore provide sensible defaults while making them visible and adjustable. The paper also taught me to separate the benefit of a \emph{language} from the benefit of an \emph{algorithm} implemented inside it, and to evaluate each with a suitable experiment.
+
+\newpage
+\begin{thebibliography}{9}
+\bibitem{paper} I. Pineda, D. Carri\'on-Ojeda, and R. Fonseca-Delgado, ``RADENN: A domain-specific language for the rapid development of neural networks,'' \textit{IEEE Access}, vol.~11, pp.~86727--86738, 2023, doi: 10.1109/ACCESS.2023.3301575.
+\end{thebibliography}
+
+\end{document}
